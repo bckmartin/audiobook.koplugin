@@ -35,7 +35,7 @@ public class TtsHelper implements TextToSpeech.OnInitListener {
     public void onInit(int status) {
         initStatus = status;
         if (status == TextToSpeech.SUCCESS) {
-            tts.setLanguage(Locale.US);
+            tts.setLanguage(Locale.getDefault());
             tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                 @Override
                 public void onStart(String utteranceId) {}
@@ -112,6 +112,19 @@ public class TtsHelper implements TextToSpeech.OnInitListener {
         int result = tts.setLanguage(locale);
         return result;
     }
+	
+	/** Return available TTS languages as a comma-separated BCP-47 string (e.g. "en-US,de-DE"). */
+	public String getAvailableLanguages() {
+		if (tts == null) return "";
+		java.util.Set<java.util.Locale> locales = tts.getAvailableLanguages();
+		if (locales == null) return "";
+		StringBuilder sb = new StringBuilder();
+		for (java.util.Locale locale : locales) {
+			if (sb.length() > 0) sb.append(",");
+			sb.append(locale.toLanguageTag());
+		}
+		return sb.toString();
+	}
 
     /** Release the TTS engine. */
     public void shutdown() {

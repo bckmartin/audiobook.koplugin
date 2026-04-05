@@ -133,6 +133,19 @@ function MenuBuilder.buildVoiceSettingsMenu(plugin)
             sub_item_table = MenuBuilder.buildWordGapMenu(plugin),
         })
     end
+	
+	-- Android TTS language picker
+    if plugin.tts_engine.backend == plugin.tts_engine.BACKENDS.ANDROID then
+        table.insert(menu, {
+            text_func = function()
+                local lang = plugin:getSetting("android_tts_language", "default")
+                return T(_("TTS language: %1"), lang)
+            end,
+            sub_item_table_func = function()
+                return MenuBuilder.buildAndroidLanguageMenu(plugin)
+            end,
+        })
+    end
 
     -- Voice / accent selection (differs by backend)
     if plugin.tts_engine.backend == plugin.tts_engine.BACKENDS.PIPER then
@@ -145,7 +158,7 @@ function MenuBuilder.buildVoiceSettingsMenu(plugin)
                 return MenuBuilder.buildPiperVoiceMenu(plugin)
             end,
         })
-    else
+    elseif plugin.tts_engine.backend ~= plugin.tts_engine.BACKENDS.ANDROID then
         table.insert(menu, {
             text_func = function()
                 return T(_("Voice: %1"), plugin:getSetting("tts_voice_label", "English (GB)"))
@@ -618,6 +631,81 @@ function MenuBuilder.buildPiperVoiceMenu(plugin)
                     label = label .. " (" .. voice.quality .. ")"
                 end
                 plugin:setSetting("piper_model_label", label)
+            end,
+        })
+    end
+
+    return menu
+end
+
+function MenuBuilder.buildAndroidLanguageMenu(plugin)
+    local menu = {}
+
+    local raw = plugin.tts_engine._android_tts and
+		plugin.tts_engine._android_tts:getAvailableLanguages() or ""
+
+    if raw == "" then
+        table.insert(menu, {
+            text = _("No languages found"),
+            enabled = false,
+        })
+        return menu
+    end
+
+    -- ISO 639-2 three-letter codes to human readable names
+    local lang_names = {
+        afr = "Afrikaans", ara = "Arabic", bul = "Bulgarian",
+        cat = "Catalan", ces = "Czech", cym = "Welsh",
+        dan = "Danish", deu = "German", ell = "Greek",
+        eng = "English", spa = "Spanish", est = "Estonian",
+        fas = "Persian", fin = "Finnish", fra = "French",
+        gle = "Irish", glg = "Galician", guj = "Gujarati",
+        heb = "Hebrew", hin = "Hindi", hrv = "Croatian",
+        hun = "Hungarian", hye = "Armenian", ind = "Indonesian",
+        isl = "Icelandic", ita = "Italian", jpn = "Japanese",
+        kat = "Georgian", kan = "Kannada", kor = "Korean",
+        lit = "Lithuanian", lav = "Latvian", mkd = "Macedonian",
+        mal = "Malayalam", mar = "Marathi", msa = "Malay",
+        nep = "Nepali", nld = "Dutch", nor = "Norwegian",
+        pol = "Polish", por = "Portuguese", ron = "Romanian",
+        rus = "Russian", sin = "Sinhala", slk = "Slovak",
+        slv = "Slovenian", sqi = "Albanian", srp = "Serbian",
+        swa = "Swahili", swe = "Swedish", tam = "Tamil",
+        tel = "Telugu", tha = "Thai", tur = "Turkish",
+        ukr = "Ukrainian", urd = "Urdu", vie = "Vietnamese",
+        zho = "Chinese", zul = "Zulu",
+    }
+
+    -- Parse, deduplicate, keep only base language code
+    local seen = {}
+    local langs = {}
+    for entry in raw:gmatch("[^,]+") do
+        local code = entry:match("^([^%-]+)")
+        if code and not seen[code] then
+            seen[code] = true
+            table.insert(langs, code)
+        end
+    end
+
+    -- Sort alphabetically by display name
+    table.sort(langs, function(a, b)
+        local na = lang_names[a] or a
+        local nb = lang_names[b] or b
+        return na < nb
+    end)
+
+    for _, code in ipairs(langs) do
+        local display = lang_names[code] or code
+        table.insert(menu, {
+            text = display,
+            checked_func = function()
+                local saved = plugin:getSetting("android_tts_language", "")
+                return saved:match("^" .. code) ~= nil
+            end,
+            callback = function()
+                local lang_tag = code .. "-default"
+                plugin:setSetting("android_tts_language", lang_tag)
+                plugin.tts_engine._android_tts:setLanguage(lang_tag)
             end,
         })
     end

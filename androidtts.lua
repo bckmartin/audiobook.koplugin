@@ -206,6 +206,8 @@ function AndroidTts:init()
             "pausePlayback", "()V")
         self._method.resumePlayback = env[0].GetMethodID(env, helper_class,
             "resumePlayback", "()V")
+		self._method.getAvailableLanguages = env[0].GetMethodID(env, helper_class,
+			"getAvailableLanguages", "()Ljava/lang/String;")
 
         if checkException(env) then
             logger.err("AndroidTts: Failed to resolve one or more method IDs")
@@ -296,6 +298,8 @@ function AndroidTts:waitForInit(timeout_ms)
         local status = self:getInitStatus()
         if status == 0 then
             logger.dbg("AndroidTts: Engine initialized OK")
+			local saved_lang = self.settings and self.settings:readSetting("android_tts_language")
+			if saved_lang then self:setLanguage(saved_lang) end
             return true
         elseif status > 0 then
             logger.err("AndroidTts: Engine init failed, status:", status)
@@ -398,6 +402,20 @@ function AndroidTts:setLanguage(lang)
             self._helper_ref, self._method.setLanguage, j_lang)
         env[0].DeleteLocalRef(env, j_lang)
         return result
+    end)
+end
+
+function AndroidTts:getAvailableLanguages()
+    if not self._initialized or not self._helper_ref then return "" end
+    local android = self._android
+    return android.jni:context(android.app.activity.vm, function(jni)
+        local env = jni.env
+        local result = env[0].CallObjectMethod(env,
+            self._helper_ref, self._method.getAvailableLanguages)
+        if checkException(env) then return "" end
+        local str = jni:to_string(result)
+        env[0].DeleteLocalRef(env, result)
+        return str
     end)
 end
 
