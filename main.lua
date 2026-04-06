@@ -951,6 +951,11 @@ end
 -- entire device on some Kobo models.
 function Audiobook:onSuspend()
     if not self._init_ok then return end
+	-- On Android, onSuspend fires on screen lock and app switch.
+    -- Audio playback is managed independently by Android's audio system
+    -- and continues naturally -- killing processes here is unnecessary
+    -- and is what was causing TTS to stop on screen lock.
+    if Device:isAndroid() then return end
     if self.sync_controller:isPlaying() or self.sync_controller:isPaused() then
         -- Save current position so we can resume later
         self._suspend_sentence_idx = self.sync_controller.reading_sentence_idx
