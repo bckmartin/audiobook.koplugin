@@ -298,8 +298,13 @@ function AndroidTts:waitForInit(timeout_ms)
         local status = self:getInitStatus()
         if status == 0 then
             logger.dbg("AndroidTts: Engine initialized OK")
-			local saved_lang = self.settings and self.settings:readSetting("android_tts_language")
-			if saved_lang then self:setLanguage(saved_lang) end
+			-- Use G_reader_settings directly -- AndroidTts has no settings
+            -- property of its own, so self.settings was always nil here.
+            local ok, saved_lang = pcall(function()
+                local s = G_reader_settings:readSetting("audiobook_settings") or {}
+                return s["android_tts_language"]
+            end)
+            if ok and saved_lang then self:setLanguage(saved_lang) end
             return true
         elseif status > 0 then
             logger.err("AndroidTts: Engine init failed, status:", status)
